@@ -1,0 +1,205 @@
+"""Botni Telegram'siz uchidan-uchigacha sinash: soxta sessiya so'rovlarni yozib oladi."""
+import asyncio
+import io
+import itertools
+from datetime import datetime
+
+import pytest
+from aiogram import Bot
+from asgiref.sync import sync_to_async
+from django.db import connections
+from aiogram.client.session.base import BaseSession
+from aiogram.fsm.storage.memory import MemoryStorage
+from aiogram.methods import (
+    AnswerCallbackQuery, EditMessageReplyMarkup, EditMessageText, GetFile, SendDocument, SendMessage,
+    TelegramMethod,
+)
+from aiogram.types import CallbackQuery, Chat, Contact, Document, File, Message, Update, User
+from openpyxl import Workbook
+
+from apps.accounts.models import Teacher
+from apps.competitions.models import ParentLink, Student
+from apps.core.models import Region
+from bot import texts
+from bot.callbacks import ConfirmCb, RegionCb, TeacherReviewCb
+from bot.main import build_dispatcher
+
+ADMIN_ID, TEACHER_ID, PARENT_ID = 9009, 1111, 2222
+
+
+class FakeSession(BaseSession):
+    def __init__(self):
+        super().__init__()
+        self.requests: list[TelegramMethod] = []
+        self.files: dict[str, bytes] = {}
+        self._ids = itertools.count(1000)
+
+    def _message(self, chat_id: int, text: str | None = None, document=None) -> Message:
+        return Message(
+            message_id=next(self._ids), date=datetime.now(), chat=Chat(id=chat_id, type="private"),
+            text=text, document=document,
+        )
+
+    async def make_request(self, bot, method, timeout=None):
+        self.requests.append(method)
+        if isinstance(method, SendMessage):
+            return self._message(method.chat_id, method.text)
+        if isinstance(method, SendDocument):
+            doc = Document(file_id="out", file_unique_id="out", file_name=method.document.filename)
+            return self._message(method.chat_id, document=doc)
+        if isinstance(method, (EditMessageText, EditMessageReplyMarkup)):
+            return self._message(method.chat_id or 0, getattr(method, "text", None))
+        if isinstance(method, GetFile):
+            return File(file_id=method.file_id, file_unique_id=method.file_id, file_path=method.file_id)
+        if isinstance(method, AnswerCallbackQuery):
+            return True
+        raise AssertionError(f"Kutilmagan so'rov: {type(method).__name__}")
+
+    async def stream_content(self, url, headers=None, timeout=30, chunk_size=65536, raise_for_status=True):
+        yield self.files[url.rsplit("/", 1)[-1]]
+
+    async def close(self):
+        pass
+
+    def sent_to(self, chat_id: int) -> list[TelegramMethod]:
+        return [r for r in self.requests if getattr(r, "chat_id", None) == chat_id]
+
+    def last_text(self, chat_id: int) -> str:
+        return [r.text for r in self.sent_to(chat_id) if isinstance(r, (SendMessage, EditMessageText))][-1]
+
+    def clear(self):
+        self.requests.clear()
+
+
+class Harness:
+    def __init__(self):
+        self.session = FakeSession()
+        self.bot = Bot("42:TEST", session=self.session)
+        self.dp = build_dispatcher(MemoryStorage())
+        self._update_ids = itertools.count(1)
+        self._msg_ids = itertools.count(1)
+
+    def _user(self, uid: int) -> User:
+        return User(id=uid, is_bot=False, first_name=f"User{uid}")
+
+    def _feed(self, **kwargs):
+        update = Update(update_id=next(self._update_ids), **kwargs)
+        asyncio.run(self.dp.feed_update(self.bot, update))
+
+    def send(self, uid: int, text: str | None = None, **extra):
+        message = Message(
+            message_id=next(self._msg_ids), date=datetime.now(), chat=Chat(id=uid, type="private"),
+            from_user=self._user(uid), text=text, **extra,
+        )
+        self._feed(message=message)
+
+    def click(self, uid: int, data: str, message_text: str = "…"):
+        message = Message(
+            message_id=next(self._msg_ids), date=datetime.now(), chat=Chat(id=uid, type="private"),
+            from_user=self._user(9999), text=message_text,
+        )
+        query = CallbackQuery(id=str(next(self._update_ids)), from_user=self._user(uid), chat_instance="x",
+                              message=message, data=data)
+        self._feed(callback_query=query)
+
+    def upload(self, uid: int, filename: str, content: bytes):
+        file_id = f"f{next(self._msg_ids)}"
+        self.session.files[file_id] = content
+        doc = Document(file_id=file_id, file_unique_id=file_id, file_name=filename, file_size=len(content))
+        self.send(uid, document=doc)
+
+
+@pytest.fixture
+def harness(organizer, settings):
+    settings.BOT_ADMIN_IDS = [ADMIN_ID]
+    yield Harness()
+    # sync_to_async oqimidagi DB ulanishini yopamiz, aks holda test bazasini o'chirib bo'lmaydi
+    asyncio.run(sync_to_async(connections.close_all)())
+
+
+def _xlsx(rows) -> bytes:
+    wb = Workbook()
+    for row in rows:
+        wb.active.append(row)
+    buf = io.BytesIO()
+    wb.save(buf)
+    return buf.getvalue()
+
+
+@pytest.mark.django_db(transaction=True)
+def test_full_mvp1_flow(harness: Harness):
+    s = harness.session
+    harness.send(ADMIN_ID, "/start")  # admin botga kiradi (bootstrap)
+
+    # --- Ustoz ro'yxatdan o'tadi ---
+    harness.send(TEACHER_ID, "/start")
+    assert "Assalomu alaykum" in s.last_text(TEACHER_ID)
+    harness.send(TEACHER_ID, texts.BTN_BECOME_TEACHER)
+    harness.send(TEACHER_ID, "Karimov Anvar")
+    # Boshqa odamning kontakti qabul qilinmaydi
+    harness.send(TEACHER_ID, contact=Contact(phone_number="998900000000", first_name="X", user_id=12345))
+    assert s.last_text(TEACHER_ID) == texts.REG_WRONG_CONTACT
+    harness.send(TEACHER_ID, contact=Contact(phone_number="+998901234567", first_name="K", user_id=TEACHER_ID))
+    region = Region.objects.get(name="Samarqand viloyati")
+    harness.click(TEACHER_ID, RegionCb(region_id=region.id).pack())
+    harness.send(TEACHER_ID, "Abacus Center")
+    assert "Ma'lumotlarni tekshiring" in s.last_text(TEACHER_ID)
+    s.clear()
+    harness.click(TEACHER_ID, ConfirmCb(action="yes").pack())
+
+    teacher = Teacher.objects.get(user__telegram_id=TEACHER_ID)
+    assert teacher.status == Teacher.Status.PENDING
+    assert teacher.phone == "+998901234567" and teacher.region == region
+    assert s.last_text(TEACHER_ID) == texts.REG_SUBMITTED
+    assert "Yangi ustoz arizasi" in s.last_text(ADMIN_ID)
+
+    # Tasdiqlanmagan ustoz o'quvchi qo'sha olmaydi
+    s.clear()
+    harness.send(TEACHER_ID, texts.BTN_ADD_STUDENT)
+    assert s.last_text(TEACHER_ID) == texts.UNKNOWN
+
+    # --- Admin tasdiqlaydi ---
+    s.clear()
+    harness.click(ADMIN_ID, TeacherReviewCb(teacher_id=teacher.id, approve=True).pack(), "ariza")
+    teacher.refresh_from_db()
+    assert teacher.status == Teacher.Status.APPROVED
+    assert s.last_text(TEACHER_ID) == texts.REG_APPROVED
+
+    # --- Bittalab o'quvchi qo'shish ---
+    harness.send(TEACHER_ID, texts.BTN_ADD_STUDENT)
+    harness.send(TEACHER_ID, "Aliyev Ali")
+    harness.send(TEACHER_ID, "20")  # noto'g'ri yosh — yosh qayta so'raladi
+    assert "4 dan 15 gacha" in s.last_text(TEACHER_ID)
+    harness.send(TEACHER_ID, "7")
+    student = Student.objects.get(full_name="Aliyev Ali")
+    assert student.age_category.name == "7-8 yosh"
+    assert s.last_text(TEACHER_ID) == texts.ADD_NEXT
+
+    # Holat ichida menyu tugmasi bosilsa — o'quvchi sifatida saqlanmaydi, ro'yxat ochiladi
+    harness.send(TEACHER_ID, texts.BTN_MY_STUDENTS)
+    assert Student.objects.count() == 1
+    assert "O'quvchilaringiz: 1 ta" in s.last_text(TEACHER_ID)
+
+    # --- Excel import ---
+    harness.send(TEACHER_ID, texts.BTN_IMPORT_EXCEL)
+    assert any(isinstance(r, SendDocument) for r in s.sent_to(TEACHER_ID))
+    harness.upload(TEACHER_ID, "list.xlsx", _xlsx([["F.I.Sh.", "Yosh"], ["Valiyev Vali", 4], ["Xato", 30]]))
+    report = [r.text for r in s.sent_to(TEACHER_ID) if isinstance(r, SendMessage) and "Qo'shildi:" in r.text][-1]
+    assert "Qo'shildi: <b>1</b>" in report and "3-qator" in report
+    vali = Student.objects.get(full_name="Valiyev Vali")
+    assert vali.is_age_exception and vali.age_category.name == "5-6 yosh"
+
+    # --- Ota-ona kod orqali qidiradi ---
+    harness.send(PARENT_ID, "/start")
+    harness.send(PARENT_ID, texts.BTN_FIND_CHILD)
+    harness.send(PARENT_ID, "AP-22222")
+    assert "topilmadi" in s.last_text(PARENT_ID)
+    s.clear()
+    harness.send(PARENT_ID, student.code.lower())
+    card = [r.text for r in s.sent_to(PARENT_ID) if isinstance(r, SendMessage)][0]
+    assert "Aliyev Ali" in card and student.code in card and "Karimov Anvar" in card
+    assert "natija hali e'lon qilinmagan" in card
+    assert ParentLink.objects.filter(student=student, parent__telegram_id=PARENT_ID).exists()
+
+    harness.send(PARENT_ID, texts.BTN_MY_CHILDREN)
+    assert "Farzandlarim" in s.last_text(PARENT_ID)

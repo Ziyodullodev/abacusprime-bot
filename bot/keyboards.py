@@ -1,0 +1,125 @@
+from aiogram.types import InlineKeyboardMarkup, KeyboardButton, ReplyKeyboardMarkup
+from aiogram.utils.keyboard import InlineKeyboardBuilder
+
+from apps.accounts.models import TelegramUser, Teacher
+from apps.competitions.models import Student
+from apps.core.models import Region
+from bot import texts
+from bot.callbacks import ChildCb, ConfirmCb, RegionCb, StudentCb, StudentsPageCb, TeacherReviewCb
+
+STUDENTS_PER_PAGE = 10
+
+
+def _reply(rows: list[list[str]]) -> ReplyKeyboardMarkup:
+    return ReplyKeyboardMarkup(
+        keyboard=[[KeyboardButton(text=t) for t in row] for row in rows],
+        resize_keyboard=True,
+    )
+
+
+def main_menu(user: TelegramUser, teacher: Teacher | None) -> ReplyKeyboardMarkup:
+    rows: list[list[str]] = []
+    if teacher and teacher.is_approved:
+        rows += [
+            [texts.BTN_ADD_STUDENT, texts.BTN_IMPORT_EXCEL],
+            [texts.BTN_MY_STUDENTS, texts.BTN_EXPORT],
+            [texts.BTN_STATS],
+        ]
+    rows.append([texts.BTN_FIND_CHILD, texts.BTN_MY_CHILDREN])
+    if teacher is None or teacher.status == Teacher.Status.REJECTED:
+        rows.append([texts.BTN_BECOME_TEACHER])
+    elif teacher.status == Teacher.Status.PENDING:
+        rows.append([texts.BTN_APPLICATION_STATUS])
+    if user.is_admin:
+        rows.append([texts.BTN_ADMIN_PENDING])
+    return _reply(rows)
+
+
+def cancel_menu() -> ReplyKeyboardMarkup:
+    return _reply([[texts.BTN_CANCEL]])
+
+
+def contact_menu() -> ReplyKeyboardMarkup:
+    return ReplyKeyboardMarkup(
+        keyboard=[
+            [KeyboardButton(text=texts.BTN_SEND_CONTACT, request_contact=True)],
+            [KeyboardButton(text=texts.BTN_CANCEL)],
+        ],
+        resize_keyboard=True,
+    )
+
+
+def regions(regions: list[Region]) -> InlineKeyboardMarkup:
+    kb = InlineKeyboardBuilder()
+    for region in regions:
+        kb.button(text=region.name, callback_data=RegionCb(region_id=region.id))
+    kb.adjust(2)
+    return kb.as_markup()
+
+
+def confirm(yes: str = "✅ Tasdiqlash", no: str = "❌ Bekor qilish") -> InlineKeyboardMarkup:
+    kb = InlineKeyboardBuilder()
+    kb.button(text=yes, callback_data=ConfirmCb(action="yes"))
+    kb.button(text=no, callback_data=ConfirmCb(action="no"))
+    return kb.as_markup()
+
+
+def teacher_review(teacher_id: int) -> InlineKeyboardMarkup:
+    kb = InlineKeyboardBuilder()
+    kb.button(text="✅ Tasdiqlash", callback_data=TeacherReviewCb(teacher_id=teacher_id, approve=True))
+    kb.button(text="❌ Rad etish", callback_data=TeacherReviewCb(teacher_id=teacher_id, approve=False))
+    return kb.as_markup()
+
+
+def students_page(students: list[Student], page: int, total: int) -> InlineKeyboardMarkup:
+    kb = InlineKeyboardBuilder()
+    for s in students:
+        kb.button(text=texts.student_line(s), callback_data=StudentCb(action="view", student_id=s.id, page=page))
+    kb.adjust(1)
+    pages = max(1, -(-total // STUDENTS_PER_PAGE))
+    if pages > 1:
+        nav = InlineKeyboardBuilder()
+        if page > 0:
+            nav.button(text="◀️", callback_data=StudentsPageCb(page=page - 1))
+        nav.button(text=f"{page + 1}/{pages}", callback_data=StudentsPageCb(page=page))
+        if page < pages - 1:
+            nav.button(text="▶️", callback_data=StudentsPageCb(page=page + 1))
+        kb.row(*nav.buttons)
+    return kb.as_markup()
+
+
+def student_actions(student_id: int, page: int, editable: bool) -> InlineKeyboardMarkup:
+    kb = InlineKeyboardBuilder()
+    if editable:
+        kb.button(text="✏️ F.I.Sh.", callback_data=StudentCb(action="edit_name", student_id=student_id, page=page))
+        kb.button(text="✏️ Yosh", callback_data=StudentCb(action="edit_age", student_id=student_id, page=page))
+        kb.button(text="🗑 O'chirish", callback_data=StudentCb(action="delete", student_id=student_id, page=page))
+    kb.button(text="⬅️ Ro'yxatga", callback_data=StudentsPageCb(page=page))
+    if editable:
+        kb.adjust(2, 1, 1)
+    else:
+        kb.adjust(1)
+    return kb.as_markup()
+
+
+def delete_confirm(student_id: int, page: int) -> InlineKeyboardMarkup:
+    kb = InlineKeyboardBuilder()
+    kb.button(text="🗑 Ha, o'chirish", callback_data=StudentCb(action="delete_yes", student_id=student_id, page=page))
+    kb.button(text="⬅️ Yo'q", callback_data=StudentCb(action="view", student_id=student_id, page=page))
+    return kb.as_markup()
+
+
+def children(students: list[Student]) -> InlineKeyboardMarkup:
+    kb = InlineKeyboardBuilder()
+    for s in students:
+        kb.button(text=f"{s.full_name} · {s.code}", callback_data=ChildCb(action="view", student_id=s.id))
+    kb.adjust(1)
+    return kb.as_markup()
+
+
+def child_actions(student_id: int) -> InlineKeyboardMarkup:
+    kb = InlineKeyboardBuilder()
+    kb.button(text="🔄 Yangilash", callback_data=ChildCb(action="view", student_id=student_id))
+    kb.button(text="➖ Ro'yxatimdan olib tashlash", callback_data=ChildCb(action="unlink", student_id=student_id))
+    kb.adjust(1)
+    return kb.as_markup()

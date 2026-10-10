@@ -1,0 +1,69 @@
+import logging
+
+from aiogram import Bot, Dispatcher
+from aiogram.client.default import DefaultBotProperties
+from aiogram.enums import ParseMode
+from aiogram.fsm.storage.base import BaseStorage
+from aiogram.fsm.storage.memory import MemoryStorage
+from aiogram.types import BotCommand, ErrorEvent
+from django.conf import settings
+
+from bot import texts
+from bot.handlers import build_router
+from bot.middlewares import UserContextMiddleware
+
+logger = logging.getLogger(__name__)
+
+
+def build_storage() -> BaseStorage:
+    if settings.REDIS_URL:
+        from aiogram.fsm.storage.redis import RedisStorage
+
+        return RedisStorage.from_url(settings.REDIS_URL)
+    logger.warning("REDIS_URL yo'q — FSM xotirada saqlanadi (qayta ishga tushganda holatlar yo'qoladi).")
+    return MemoryStorage()
+
+
+def build_dispatcher(storage: BaseStorage | None = None) -> Dispatcher:
+    dp = Dispatcher(storage=storage or build_storage())
+    middleware = UserContextMiddleware(settings.BOT_ORGANIZER_SLUG)
+    dp.message.outer_middleware(middleware)
+    dp.callback_query.outer_middleware(middleware)
+    dp.include_router(build_router())
+
+    @dp.errors()
+    async def on_error(event: ErrorEvent):
+        logger.exception("Update ishlovida xato", exc_info=event.exception)
+        update = event.update
+        try:
+            if update.message:
+                await update.message.answer(texts.ERROR)
+            elif update.callback_query:
+                await update.callback_query.answer(texts.ERROR, show_alert=True)
+        except Exception:  # noqa: BLE001 - xato haqida xabar berishning o'zi yiqilmasin
+            pass
+        return True
+
+    return dp
+
+
+def build_bot() -> Bot:
+    if not settings.BOT_TOKEN:
+        raise RuntimeError("BOT_TOKEN sozlanmagan (.env faylini tekshiring).")
+    return Bot(settings.BOT_TOKEN, default=DefaultBotProperties(parse_mode=ParseMode.HTML))
+
+
+async def run_polling() -> None:
+    bot = build_bot()
+    dp = build_dispatcher()
+    await bot.set_my_commands([
+        BotCommand(command="start", description="Boshlash"),
+        BotCommand(command="menu", description="Asosiy menyu"),
+        BotCommand(command="cancel", description="Bekor qilish"),
+    ])
+    me = await bot.get_me()
+    logger.info("Bot ishga tushdi: @%s", me.username)
+    try:
+        await dp.start_polling(bot, allowed_updates=dp.resolve_used_update_types())
+    finally:
+        await bot.session.close()
