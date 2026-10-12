@@ -90,10 +90,10 @@ USE_TZ = True
 
 STATIC_URL = "static/"
 STATIC_ROOT = BASE_DIR / "staticfiles"
-STATICFILES_DIRS = [("miniapp", BASE_DIR / "miniapp" / "dist" / "assets")] if (BASE_DIR / "miniapp" / "dist" / "assets").exists() else []
+STATICFILES_DIRS = [("miniapp", BASE_DIR / "miniapp" / "dist")] if (BASE_DIR / "miniapp" / "dist" / "assets").exists() else []
 STORAGES = {
     "default": {"BACKEND": "django.core.files.storage.FileSystemStorage"},
-    "staticfiles": {"BACKEND": "whitenoise.storage.CompressedManifestStaticFilesStorage"},
+    "staticfiles": {"BACKEND": "whitenoise.storage.CompressedStaticFilesStorage"},
 }
 
 if not DEBUG:
