@@ -68,7 +68,7 @@ def child(organizer, region, parent_user):
 
 
 def test_submit_clamps_and_records(organizer, parent_user, child):
-    r = services.submit_result(parent_user, game="reaction", variant="15", score=999999, time_ms=5000,
+    r = services.submit_result(parent_user, game="reaction", variant="15s", score=999999, time_ms=5000,
                                mistakes=0, student_id=child.id)
     assert r["is_record"] and r["rank"] == 1
     saved = GameResult.objects.get(id=r["id"])
@@ -121,11 +121,11 @@ def test_reaction_ranking_by_score(organizer, parent_user, child, region):
     teacher = make_teacher(organizer, region, telegram_id=1002)
     other = cstudents.create_student(teacher, "Boshqa", 8)
     ParentLink.objects.create(parent=other_parent, student=other)
-    services.submit_result(parent_user, game="reaction", variant="15", score=20, time_ms=15000, mistakes=0,
+    services.submit_result(parent_user, game="reaction", variant="15s", score=20, time_ms=15000, mistakes=0,
                            student_id=child.id)
-    services.submit_result(other_parent, game="reaction", variant="15", score=25, time_ms=15000, mistakes=0,
+    services.submit_result(other_parent, game="reaction", variant="15s", score=25, time_ms=15000, mistakes=0,
                            student_id=other.id)
-    rows = services.leaderboard(organizer, "reaction", "15")
+    rows = services.leaderboard(organizer, "reaction", "15s")
     assert [r["name"] for r in rows] == ["Boshqa", "Bola Aliyev"]
 
 
