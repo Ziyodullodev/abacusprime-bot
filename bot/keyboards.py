@@ -39,8 +39,7 @@ def main_menu(user: TelegramUser, teacher: Teacher | None) -> ReplyKeyboardMarku
         rows += [
             [texts.BTN_ADMIN_PENDING],
             [texts.BTN_ADMIN_CHANNELS],
-            [texts.BTN_ADMIN_EXPORT],
-            [texts.BTN_ADMIN_BROADCAST],
+            [texts.BTN_ADMIN_EXPORT, texts.BTN_ADMIN_BROADCAST],
         ]
     else:
         rows.append([texts.BTN_CONTACT_ADMIN])
