@@ -6,8 +6,8 @@ from apps.accounts.models import TelegramUser, Teacher
 
 @admin.register(TelegramUser)
 class TelegramUserAdmin(admin.ModelAdmin):
-    list_display = ("telegram_id", "full_name", "username", "phone", "is_admin", "is_blocked", "created_at")
-    list_filter = ("organizer", "is_admin", "is_blocked")
+    list_display = ("telegram_id", "full_name", "username", "role", "is_admin", "is_blocked", "created_at")
+    list_filter = ("organizer", "role", "is_admin", "is_blocked")
     search_fields = ("telegram_id", "full_name", "username", "phone")
     list_editable = ("is_admin", "is_blocked")
 

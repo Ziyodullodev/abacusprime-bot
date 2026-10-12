@@ -5,7 +5,7 @@ from apps.accounts.models import TelegramUser, Teacher
 from apps.competitions.models import Student
 from apps.core.models import Region
 from bot import texts
-from bot.callbacks import ChildCb, ConfirmCb, RegionCb, StudentCb, StudentsPageCb, TeacherReviewCb
+from bot.callbacks import ChildCb, ConfirmCb, RegionCb, RoleCb, StudentCb, StudentsPageCb, TeacherReviewCb
 
 STUDENTS_PER_PAGE = 10
 
@@ -19,20 +19,40 @@ def _reply(rows: list[list[str]]) -> ReplyKeyboardMarkup:
 
 def main_menu(user: TelegramUser, teacher: Teacher | None) -> ReplyKeyboardMarkup:
     rows: list[list[str]] = []
-    if teacher and teacher.is_approved:
-        rows += [
-            [texts.BTN_ADD_STUDENT, texts.BTN_IMPORT_EXCEL],
-            [texts.BTN_MY_STUDENTS, texts.BTN_EXPORT],
-            [texts.BTN_STATS],
-        ]
-    rows.append([texts.BTN_FIND_CHILD, texts.BTN_MY_CHILDREN])
-    if teacher is None or teacher.status == Teacher.Status.REJECTED:
-        rows.append([texts.BTN_BECOME_TEACHER])
-    elif teacher.status == Teacher.Status.PENDING:
-        rows.append([texts.BTN_APPLICATION_STATUS])
+    if teacher is not None:  # ustoz: farzand tugmalari kerak emas
+        if teacher.is_approved:
+            rows += [
+                [texts.BTN_ADD_STUDENT, texts.BTN_IMPORT_EXCEL],
+                [texts.BTN_MY_STUDENTS, texts.BTN_EXPORT],
+                [texts.BTN_STATS],
+            ]
+        elif teacher.status == Teacher.Status.PENDING:
+            rows.append([texts.BTN_APPLICATION_STATUS])
+        else:
+            rows.append([texts.BTN_BECOME_TEACHER])
+    elif user.role == TelegramUser.Role.PARENT or user.is_admin:
+        rows.append([texts.BTN_FIND_CHILD, texts.BTN_MY_CHILDREN])
     if user.is_admin:
         rows.append([texts.BTN_ADMIN_PENDING])
+    else:
+        rows.append([texts.BTN_CONTACT_ADMIN])
     return _reply(rows)
+
+
+def role_choice() -> InlineKeyboardMarkup:
+    kb = InlineKeyboardBuilder()
+    kb.button(text="👨‍🏫 Ustoz", callback_data=RoleCb(role=TelegramUser.Role.TEACHER))
+    kb.button(text="👪 Ota-ona", callback_data=RoleCb(role=TelegramUser.Role.PARENT))
+    return kb.as_markup()
+
+
+def contact_links(contacts) -> InlineKeyboardMarkup | None:
+    kb = InlineKeyboardBuilder()
+    for c in contacts:
+        if c.telegram_username:
+            kb.button(text=f"✍️ @{c.telegram_username} ga yozish", url=f"https://t.me/{c.telegram_username}")
+    kb.adjust(1)
+    return kb.as_markup() if kb.buttons else None
 
 
 def cancel_menu() -> ReplyKeyboardMarkup:

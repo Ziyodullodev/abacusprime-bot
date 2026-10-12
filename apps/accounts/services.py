@@ -5,7 +5,7 @@ from django.utils import timezone
 from apps.accounts.models import TelegramUser, Teacher
 from apps.competitions.services.errors import ServiceError
 from apps.competitions.services.students import clean_full_name
-from apps.core.models import Organizer, Region
+from apps.core.models import AdminContact, Organizer, Region
 
 
 def get_organizer(slug: str | None = None) -> Organizer:
@@ -36,6 +36,33 @@ def sync_tg_user(organizer: Organizer, telegram_id: int, full_name: str, usernam
     if changed:
         user.save(update_fields=[*changed, "updated_at"])
     return user
+
+
+def needs_role_choice(user: TelegramUser, teacher: Teacher | None) -> bool:
+    """Admin bo'lmagan, ota-ona rolini tanlamagan va ustoz arizasi yo'q foydalanuvchi rol tanlashi kerak."""
+    if user.is_admin or teacher is not None:
+        return False
+    return user.role != TelegramUser.Role.PARENT
+
+
+def set_role(user: TelegramUser, role: str) -> TelegramUser:
+    if role not in TelegramUser.Role.values:
+        raise ServiceError("Noma'lum rol.")
+    if user.role != role:
+        user.role = role
+        user.save(update_fields=["role", "updated_at"])
+    return user
+
+
+def reset_role(user: TelegramUser, teacher: Teacher | None) -> None:
+    """Rolni qayta tanlash. Ustoz arizasi bor bo'lsa — mumkin emas (ma'lumotlar ustozga bog'langan)."""
+    if teacher is not None:
+        raise ServiceError("Siz ustoz sifatida ro'yxatdan o'tgansiz, rolni almashtirib bo'lmaydi. Admin bilan bog'laning.")
+    set_role(user, TelegramUser.Role.NONE)
+
+
+def admin_contacts(organizer: Organizer) -> list[AdminContact]:
+    return list(AdminContact.objects.filter(organizer=organizer, is_active=True))
 
 
 def get_teacher(user: TelegramUser) -> Teacher | None:
@@ -78,6 +105,7 @@ def submit_teacher_application(
         "reviewed_by": None,
         "reviewed_at": None,
     }
+    set_role(user, TelegramUser.Role.TEACHER)
     if existing:  # avval rad etilgan — qayta ariza
         for key, value in values.items():
             setattr(existing, key, value)

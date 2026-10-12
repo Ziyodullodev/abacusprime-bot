@@ -7,7 +7,8 @@ from apps.competitions.models import StageParticipant, Student
 BTN_CANCEL = "❌ Bekor qilish"
 BTN_FIND_CHILD = "🔎 Farzand natijasi"
 BTN_MY_CHILDREN = "👶 Farzandlarim"
-BTN_BECOME_TEACHER = "👨‍🏫 Ustoz sifatida ro'yxatdan o'tish"
+BTN_BECOME_TEACHER = "📝 Qayta ariza yuborish"
+BTN_CONTACT_ADMIN = "📞 Admin bilan bog'lanish"
 BTN_APPLICATION_STATUS = "⏳ Arizam holati"
 BTN_ADD_STUDENT = "➕ O'quvchi qo'shish"
 BTN_IMPORT_EXCEL = "📥 Excel orqali yuklash"
@@ -20,11 +21,12 @@ BTN_SEND_CONTACT = "📱 Raqamni yuborish"
 # ---------- Xabarlar ----------
 WELCOME = (
     "Assalomu alaykum, <b>{name}</b>!\n\n"
-    "Bu — <b>{organizer}</b> mental arifmetika chempionati boti.\n\n"
-    "👪 <b>Ota-onalar</b> farzandining kodi orqali natijalarni ko'radi.\n"
-    "👨‍🏫 <b>Ustozlar</b> shogirdlarini ro'yxatga oladi."
+    "Bu — <b>{organizer}</b> mental arifmetika chempionati boti."
 )
 MAIN_MENU = "Asosiy menyu:"
+ASK_ROLE = "Siz kim sifatida kirmoqchisiz? 👇"
+ROLE_PARENT_CHOSEN = "👪 Ota-ona sifatida kirdingiz."
+NO_CONTACTS = "Aloqa ma'lumotlari hali kiritilmagan. Iltimos, keyinroq urinib ko'ring."
 CANCELLED = "Bekor qilindi."
 UNKNOWN = "Tushunmadim. Quyidagi menyudan foydalaning 👇"
 ERROR = "Kutilmagan xatolik yuz berdi. Iltimos, qayta urinib ko'ring."
@@ -116,6 +118,21 @@ def participation_lines(participations: list[StageParticipant]) -> str:
     return "\n".join(lines)
 
 
+def admin_contacts(contacts) -> str:
+    blocks = []
+    for c in contacts:
+        lines = []
+        if c.phone:
+            lines.append(f"📱 {h(c.phone)}")
+        if c.telegram_username:
+            lines.append(f"💬 @{h(c.telegram_username)}")
+        if c.description:
+            lines.append(f"ℹ️ {h(c.description)}")
+        if lines:
+            blocks.append("\n".join(lines))
+    return "📞 <b>Admin bilan bog'lanish</b>\n\n" + "\n\n".join(blocks)
+
+
 def teacher_application(t: Teacher) -> str:
     username = f" (@{h(t.user.username)})" if t.user.username else ""
     return (
@@ -138,6 +155,6 @@ def teacher_application_preview(data: dict, region_name: str) -> str:
 
 
 MENU_BUTTONS = frozenset({
-    BTN_CANCEL, BTN_FIND_CHILD, BTN_MY_CHILDREN, BTN_BECOME_TEACHER, BTN_APPLICATION_STATUS,
+    BTN_CANCEL, BTN_CONTACT_ADMIN, BTN_FIND_CHILD, BTN_MY_CHILDREN, BTN_BECOME_TEACHER, BTN_APPLICATION_STATUS,
     BTN_ADD_STUDENT, BTN_IMPORT_EXCEL, BTN_MY_STUDENTS, BTN_EXPORT, BTN_STATS, BTN_ADMIN_PENDING,
 })

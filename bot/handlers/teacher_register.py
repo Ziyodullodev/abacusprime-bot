@@ -38,6 +38,10 @@ async def start_registration(message: Message, state: FSMContext, user: Telegram
     if teacher and teacher.status != Teacher.Status.REJECTED:
         await application_status(message, state, user, teacher)
         return
+    await begin_registration(message, state)
+
+
+async def begin_registration(message: Message, state: FSMContext) -> None:
     await state.set_state(TeacherRegistration.full_name)
     await message.answer(texts.REG_ASK_NAME, reply_markup=keyboards.cancel_menu())
 

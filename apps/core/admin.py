@@ -1,6 +1,6 @@
 from django.contrib import admin
 
-from apps.core.models import Organizer, Region
+from apps.core.models import AdminContact, Organizer, Region
 
 
 @admin.register(Organizer)
@@ -13,3 +13,10 @@ class OrganizerAdmin(admin.ModelAdmin):
 class RegionAdmin(admin.ModelAdmin):
     list_display = ("name", "order")
     list_editable = ("order",)
+
+
+@admin.register(AdminContact)
+class AdminContactAdmin(admin.ModelAdmin):
+    list_display = ("telegram_username", "phone", "description", "is_active", "order", "organizer")
+    list_editable = ("is_active", "order")
+    list_filter = ("organizer", "is_active")

@@ -27,3 +27,7 @@ class StudentCb(CallbackData, prefix="std"):
 class ChildCb(CallbackData, prefix="chd"):
     action: str  # view | unlink
     student_id: int
+
+
+class RoleCb(CallbackData, prefix="role"):
+    role: str  # "teacher" | "parent"

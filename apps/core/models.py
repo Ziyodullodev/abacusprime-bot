@@ -43,3 +43,32 @@ class Region(models.Model):
 
     def __str__(self):
         return self.name
+
+
+class AdminContact(models.Model):
+    """«Admin bilan bog'lanish» tugmasida ko'rsatiladigan aloqa ma'lumotlari (admin paneldan kiritiladi)."""
+
+    organizer = models.ForeignKey(Organizer, on_delete=models.CASCADE, related_name="contacts")
+    phone = models.CharField("telefon raqam", max_length=32, blank=True)
+    telegram_username = models.CharField(
+        "Telegram username", max_length=64, blank=True, help_text="Masalan: @abacus_admin",
+    )
+    description = models.TextField("qo'shimcha ma'lumot", blank=True, help_text="Masalan: ish vaqti 9:00–18:00")
+    is_active = models.BooleanField("ko'rsatilsin", default=True)
+    order = models.PositiveSmallIntegerField("tartib", default=0)
+
+    class Meta:
+        verbose_name = "admin aloqa ma'lumoti"
+        verbose_name_plural = "admin aloqa ma'lumotlari"
+        ordering = ["order", "id"]
+
+    def __str__(self):
+        return self.telegram_username or self.phone or f"Aloqa #{self.pk}"
+
+    def save(self, *args, **kwargs):
+        username = self.telegram_username.strip()
+        for prefix in ("https://t.me/", "http://t.me/", "t.me/", "@"):
+            if username.lower().startswith(prefix):
+                username = username[len(prefix):]
+        self.telegram_username = username
+        super().save(*args, **kwargs)

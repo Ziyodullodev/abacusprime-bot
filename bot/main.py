@@ -60,6 +60,7 @@ async def run_polling() -> None:
         BotCommand(command="start", description="Boshlash"),
         BotCommand(command="menu", description="Asosiy menyu"),
         BotCommand(command="cancel", description="Bekor qilish"),
+        BotCommand(command="role", description="Rolni qayta tanlash"),
     ])
     me = await bot.get_me()
     logger.info("Bot ishga tushdi: @%s", me.username)

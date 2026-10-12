@@ -4,13 +4,19 @@ from apps.core.models import Organizer, Region, TimeStampedModel
 
 
 class TelegramUser(TimeStampedModel):
-    """Botdan foydalanuvchi. Bir odam bir vaqtda ham ustoz, ham ota-ona bo'lishi mumkin."""
+    """Botdan foydalanuvchi. Admin bo'lmasa, /start da rolini tanlaydi: ustoz yoki ota-ona."""
+
+    class Role(models.TextChoices):
+        NONE = "", "Tanlanmagan"
+        PARENT = "parent", "Ota-ona"
+        TEACHER = "teacher", "Ustoz"
 
     organizer = models.ForeignKey(Organizer, on_delete=models.CASCADE, related_name="tg_users")
     telegram_id = models.BigIntegerField("Telegram ID")
     full_name = models.CharField("ism", max_length=200, blank=True)
     username = models.CharField("username", max_length=64, blank=True)
     phone = models.CharField("telefon", max_length=32, blank=True)
+    role = models.CharField("rol", max_length=16, choices=Role.choices, blank=True, default=Role.NONE)
     is_admin = models.BooleanField("bot admini", default=False)
     is_blocked = models.BooleanField("bloklangan", default=False)
 

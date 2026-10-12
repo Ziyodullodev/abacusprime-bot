@@ -19,9 +19,10 @@ from openpyxl import Workbook
 
 from apps.accounts.models import Teacher
 from apps.competitions.models import ParentLink, Student
-from apps.core.models import Region
+from apps.accounts.models import TelegramUser
+from apps.core.models import AdminContact, Region
 from bot import texts
-from bot.callbacks import ConfirmCb, RegionCb, TeacherReviewCb
+from bot.callbacks import ConfirmCb, RegionCb, RoleCb, TeacherReviewCb
 from bot.main import build_dispatcher
 
 ADMIN_ID, TEACHER_ID, PARENT_ID = 9009, 1111, 2222
@@ -109,10 +110,21 @@ class Harness:
         self.send(uid, document=doc)
 
 
+def _menu_buttons(session: FakeSession, chat_id: int) -> list[list[str]]:
+    msgs = [r for r in session.sent_to(chat_id) if isinstance(r, SendMessage) and r.reply_markup is not None
+            and hasattr(r.reply_markup, "keyboard")]
+    return [[b.text for b in row] for row in msgs[-1].reply_markup.keyboard]
+
+
 @pytest.fixture
 def harness(organizer, settings):
     settings.BOT_ADMIN_IDS = [ADMIN_ID]
-    yield Harness()
+    h = Harness()
+    yield h
+    # Modul darajasidagi routerlar faqat bitta dispatcherga ulanadi — keyingi test uchun ajratamiz
+    for root in h.dp.sub_routers:
+        for child in root.sub_routers:
+            child._parent_router = None
     # sync_to_async oqimidagi DB ulanishini yopamiz, aks holda test bazasini o'chirib bo'lmaydi
     asyncio.run(sync_to_async(connections.close_all)())
 
@@ -133,8 +145,9 @@ def test_full_mvp1_flow(harness: Harness):
 
     # --- Ustoz ro'yxatdan o'tadi ---
     harness.send(TEACHER_ID, "/start")
-    assert "Assalomu alaykum" in s.last_text(TEACHER_ID)
-    harness.send(TEACHER_ID, texts.BTN_BECOME_TEACHER)
+    assert s.last_text(TEACHER_ID) == texts.ASK_ROLE  # admin bo'lmagani uchun rol so'raladi
+    harness.click(TEACHER_ID, RoleCb(role="teacher").pack())
+    assert s.last_text(TEACHER_ID) == texts.REG_ASK_NAME
     harness.send(TEACHER_ID, "Karimov Anvar")
     # Boshqa odamning kontakti qabul qilinmaydi
     harness.send(TEACHER_ID, contact=Contact(phone_number="998900000000", first_name="X", user_id=12345))
@@ -165,6 +178,14 @@ def test_full_mvp1_flow(harness: Harness):
     assert teacher.status == Teacher.Status.APPROVED
     assert s.last_text(TEACHER_ID) == texts.REG_APPROVED
 
+    teacher_menu = _menu_buttons(s, TEACHER_ID)
+    flat = [b for row in teacher_menu for b in row]
+    assert texts.BTN_ADD_STUDENT in flat and texts.BTN_CONTACT_ADMIN in flat
+    assert texts.BTN_FIND_CHILD not in flat and texts.BTN_MY_CHILDREN not in flat
+    # Ustoz farzand bo'limiga kira olmaydi
+    harness.send(TEACHER_ID, texts.BTN_FIND_CHILD)
+    assert s.last_text(TEACHER_ID) == texts.UNKNOWN
+
     # --- Bittalab o'quvchi qo'shish ---
     harness.send(TEACHER_ID, texts.BTN_ADD_STUDENT)
     harness.send(TEACHER_ID, "Aliyev Ali")
@@ -191,6 +212,12 @@ def test_full_mvp1_flow(harness: Harness):
 
     # --- Ota-ona kod orqali qidiradi ---
     harness.send(PARENT_ID, "/start")
+    harness.send(PARENT_ID, texts.BTN_FIND_CHILD)  # rol tanlanmaguncha farzand bo'limi yopiq
+    assert s.last_text(PARENT_ID) == texts.ASK_ROLE
+    harness.click(PARENT_ID, RoleCb(role="parent").pack())
+    assert TelegramUser.objects.get(telegram_id=PARENT_ID).role == "parent"
+    parent_menu = _menu_buttons(s, PARENT_ID)
+    assert parent_menu == [[texts.BTN_FIND_CHILD, texts.BTN_MY_CHILDREN], [texts.BTN_CONTACT_ADMIN]]
     harness.send(PARENT_ID, texts.BTN_FIND_CHILD)
     harness.send(PARENT_ID, "AP-22222")
     assert "topilmadi" in s.last_text(PARENT_ID)
@@ -203,3 +230,52 @@ def test_full_mvp1_flow(harness: Harness):
 
     harness.send(PARENT_ID, texts.BTN_MY_CHILDREN)
     assert "Farzandlarim" in s.last_text(PARENT_ID)
+
+
+@pytest.mark.django_db(transaction=True)
+def test_cancel_teacher_registration_returns_to_role_choice(harness: Harness):
+    s = harness.session
+    harness.send(TEACHER_ID, "/start")
+    harness.click(TEACHER_ID, RoleCb(role="teacher").pack())
+    harness.send(TEACHER_ID, texts.BTN_CANCEL)
+    assert s.last_text(TEACHER_ID) == texts.ASK_ROLE
+    assert not Teacher.objects.exists()
+
+
+@pytest.mark.django_db(transaction=True)
+def test_admin_skips_role_choice(harness: Harness):
+    s = harness.session
+    harness.send(ADMIN_ID, "/start")
+    menu = [b for row in _menu_buttons(s, ADMIN_ID) for b in row]
+    assert texts.BTN_ADMIN_PENDING in menu
+    assert all(r.text != texts.ASK_ROLE for r in s.sent_to(ADMIN_ID) if isinstance(r, SendMessage))
+
+
+@pytest.mark.django_db(transaction=True)
+def test_contact_admin(harness: Harness, organizer):
+    s = harness.session
+    harness.send(PARENT_ID, "/start")
+    harness.click(PARENT_ID, RoleCb(role="parent").pack())
+    harness.send(PARENT_ID, texts.BTN_CONTACT_ADMIN)
+    assert s.last_text(PARENT_ID) == texts.NO_CONTACTS
+
+    AdminContact.objects.create(
+        organizer=organizer, phone="+998901112233", telegram_username="@abacus_admin",
+        description="Ish vaqti 9:00-18:00",
+    )
+    AdminContact.objects.create(organizer=organizer, phone="+998900000000", is_active=False)
+    harness.send(PARENT_ID, texts.BTN_CONTACT_ADMIN)
+    msg = [r for r in s.sent_to(PARENT_ID) if isinstance(r, SendMessage)][-1]
+    assert "+998901112233" in msg.text and "@abacus_admin" in msg.text and "9:00-18:00" in msg.text
+    assert "+998900000000" not in msg.text
+    assert msg.reply_markup.inline_keyboard[0][0].url == "https://t.me/abacus_admin"
+
+
+@pytest.mark.django_db(transaction=True)
+def test_parent_can_reset_role(harness: Harness):
+    s = harness.session
+    harness.send(PARENT_ID, "/start")
+    harness.click(PARENT_ID, RoleCb(role="parent").pack())
+    harness.send(PARENT_ID, "/role")
+    assert s.last_text(PARENT_ID) == texts.ASK_ROLE
+    assert TelegramUser.objects.get(telegram_id=PARENT_ID).role == ""

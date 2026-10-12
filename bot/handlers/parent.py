@@ -9,11 +9,13 @@ from apps.competitions.services.errors import ServiceError
 from apps.core.models import Organizer
 from bot import keyboards, texts
 from bot.callbacks import ChildCb
-from bot.filters import FREE_TEXT
+from bot.filters import FREE_TEXT, ParentAccess
 from bot.states import ParentLookup
 from bot.utils import db, safe_edit, send_main_menu
 
 router = Router(name="parent")
+router.message.filter(ParentAccess())
+router.callback_query.filter(ParentAccess())
 
 
 def _child_text(student: Student) -> str:
