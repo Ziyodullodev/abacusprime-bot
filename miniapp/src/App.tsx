@@ -6,6 +6,7 @@ import { Game } from "./screens/Game";
 import { Rating } from "./screens/Rating";
 import { Competition } from "./screens/Competition";
 import { Profile } from "./screens/Profile";
+import { Friends } from "./screens/Friends";
 
 function Shell() {
   const loc = useLocation();
@@ -17,6 +18,7 @@ function Shell() {
         <Route path="/game/:slug" element={<Game />} />
         <Route path="/rating" element={<Rating />} />
         <Route path="/competition" element={<Competition />} />
+        <Route path="/friends" element={<Friends />} />
         <Route path="/profile" element={<Profile />} />
       </Routes>
       {!inGame && <BottomNav />}

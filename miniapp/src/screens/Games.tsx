@@ -3,7 +3,7 @@ import { useNavigate } from "react-router-dom";
 import { api, GameInfo } from "../lib/api";
 import { Loader, ErrorBox } from "../components/ui";
 import { ChildBadge } from "../components/ChildBadge";
-import { GAME_ICONS } from "../games";
+import { GAME_IMAGES } from "../games/images";
 import { haptic } from "../lib/telegram";
 
 // Hozircha faqat "Diqqat" bo'limi. Keyin boshqa bo'limlar qo'shiladi.
@@ -38,7 +38,10 @@ export function Games() {
               {g.title.toUpperCase()}
             </div>
             <div className="spacer" />
-            <div style={{ fontSize: 46, alignSelf: "flex-end" }}>{GAME_ICONS[g.slug]}</div>
+            <div style={{ alignSelf: "center", marginTop: 8 }}>
+              <img src={GAME_IMAGES[g.slug]} alt="" style={{ width: 92, height: 92, objectFit: "contain",
+                filter: "drop-shadow(0 4px 6px rgba(0,0,0,0.12))" }} />
+            </div>
           </button>
         ))}
       </div>
