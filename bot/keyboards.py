@@ -33,7 +33,7 @@ def main_menu(user: TelegramUser, teacher: Teacher | None) -> ReplyKeyboardMarku
             rows.append([texts.BTN_APPLICATION_STATUS])
         else:
             rows.append([texts.BTN_BECOME_TEACHER])
-    elif user.role == TelegramUser.Role.PARENT or user.is_admin:
+    elif user.role == TelegramUser.Role.PARENT and not user.is_admin:
         rows.append([texts.BTN_FIND_CHILD, texts.BTN_MY_CHILDREN])
     if user.is_admin:
         rows += [

@@ -45,6 +45,7 @@ def test_admin_menu(harness: Harness):
     flat = [b for row in menu_buttons(harness.session, ADMIN_ID) for b in row]
     for btn in (texts.BTN_ADMIN_PENDING, texts.BTN_ADMIN_CHANNELS, texts.BTN_ADMIN_EXPORT, texts.BTN_ADMIN_BROADCAST):
         assert btn in flat
+    assert texts.BTN_FIND_CHILD not in flat and texts.BTN_MY_CHILDREN not in flat
 
 
 @pytest.mark.django_db(transaction=True)

@@ -14,12 +14,12 @@ class ApprovedTeacher(Filter):
 
 
 class ParentAccess(Filter):
-    """Farzand bo'limlari: ota-ona roli yoki admin. Ustozlarga ko'rsatilmaydi."""
+    """Farzand bo'limlari: faqat ota-ona roli. Ustoz va adminlarga ko'rsatilmaydi."""
 
     async def __call__(self, event, user: TelegramUser | None = None, teacher: Teacher | None = None) -> bool:
-        if user is None or teacher is not None:
+        if user is None or teacher is not None or user.is_admin:
             return False
-        return user.is_admin or user.role == TelegramUser.Role.PARENT
+        return user.role == TelegramUser.Role.PARENT
 
 
 class IsAdmin(Filter):
