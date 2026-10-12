@@ -16,6 +16,9 @@ BTN_MY_STUDENTS = "📋 O'quvchilarim"
 BTN_EXPORT = "📤 Ro'yxatni yuklab olish"
 BTN_STATS = "📊 Statistika"
 BTN_ADMIN_PENDING = "🛡 Kutilayotgan ustozlar"
+BTN_ADMIN_CHANNELS = "📢 Majburiy kanallar"
+BTN_ADMIN_EXPORT = "📑 Ro'yxat olish"
+BTN_ADMIN_BROADCAST = "✉️ Xabar yuborish"
 BTN_SEND_CONTACT = "📱 Raqamni yuborish"
 
 # ---------- Xabarlar ----------
@@ -66,6 +69,34 @@ ASK_NEW_NAME = "Yangi <b>F.I.Sh.</b> ni kiriting:"
 ASK_NEW_AGE = "Yangi <b>yosh</b>ni kiriting:"
 CONFIRM_DELETE = "<b>{name}</b> ro'yxatdan o'chirilsinmi?"
 DELETED = "🗑 O'chirildi."
+
+SUBSCRIBE_REQUIRED = (
+    "📢 Botdan foydalanish uchun quyidagi kanallarimizga <b>obuna bo'ling</b>, "
+    "so'ng «✅ Tekshirish» tugmasini bosing."
+)
+SUBSCRIBE_INSTAGRAM_NOTE = "\n\n📸 Instagram sahifamizga ham obuna bo'lishingiz kerak."
+SUBSCRIBE_NOT_YET = "Siz hali barcha kanallarga obuna bo'lmagansiz."
+SUBSCRIBE_OK = "✅ Rahmat! Obuna tasdiqlandi."
+
+CHANNELS_EMPTY = "📢 <b>Majburiy kanallar</b>\n\nHozircha ro'yxat bo'sh."
+CHANNEL_ADD_TG = (
+    "➕ <b>Telegram kanal qo'shish</b>\n\n"
+    "1. Botni kanalga <b>admin</b> qiling (a'zolikni tekshirish uchun shart).\n"
+    "2. Kanaldan istalgan postni shu yerga <b>forward</b> qiling yoki kanal @username'ini yuboring."
+)
+CHANNEL_ADD_IG = "➕ <b>Instagram qo'shish</b>\n\nSahifa havolasini yoki @username'ini yuboring:"
+
+EXPORT_CHOOSE = "📑 <b>Ro'yxat olish</b>\n\nQaysi ro'yxat kerak?"
+EXPORT_CATEGORY = "👨‍🎓 <b>O'quvchilar</b>\n\nYosh toifasini tanlang:"
+
+BROADCAST_CHOOSE = "✉️ <b>Xabar yuborish</b>\n\nKimga yuboramiz?"
+BROADCAST_CATEGORY = "👨‍🎓 <b>O'quvchilarga</b> (kodini botga kiritgan ota-onalarga)\n\nYosh toifasini tanlang:"
+BROADCAST_ASK_MESSAGE = (
+    "Qabul qiluvchilar: <b>{audience}</b> — <b>{count}</b> kishi.\n\n"
+    "Endi xabarni yuboring: matn, rasm, video, fayl yoki ovozli xabar."
+)
+BROADCAST_EMPTY = "Bu auditoriyada hozircha hech kim yo'q."
+BROADCAST_CONFIRM = "Yuqoridagi xabar <b>{count}</b> kishiga ({audience}) yuborilsinmi?"
 EMPTY_LIST = "Ro'yxatingiz hozircha bo'sh. «{btn}» tugmasi orqali qo'shing.".format(btn=BTN_ADD_STUDENT)
 
 
@@ -157,4 +188,5 @@ def teacher_application_preview(data: dict, region_name: str) -> str:
 MENU_BUTTONS = frozenset({
     BTN_CANCEL, BTN_CONTACT_ADMIN, BTN_FIND_CHILD, BTN_MY_CHILDREN, BTN_BECOME_TEACHER, BTN_APPLICATION_STATUS,
     BTN_ADD_STUDENT, BTN_IMPORT_EXCEL, BTN_MY_STUDENTS, BTN_EXPORT, BTN_STATS, BTN_ADMIN_PENDING,
+    BTN_ADMIN_CHANNELS, BTN_ADMIN_EXPORT, BTN_ADMIN_BROADCAST,
 })

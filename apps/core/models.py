@@ -18,10 +18,7 @@ class Organizer(TimeStampedModel):
         "kod prefiksi", max_length=5, default="AP",
         help_text="O'quvchi kodlari boshidagi harflar, masalan AP → AP-7K3M9",
     )
-    channel_id = models.BigIntegerField("Telegram kanal ID", null=True, blank=True)
-    channel_url = models.URLField("Telegram kanal havolasi", blank=True)
     group_id = models.BigIntegerField("Telegram guruh ID", null=True, blank=True)
-    instagram_url = models.URLField("Instagram havolasi", blank=True)
     is_active = models.BooleanField("faol", default=True)
 
     class Meta:
@@ -72,3 +69,34 @@ class AdminContact(models.Model):
                 username = username[len(prefix):]
         self.telegram_username = username
         super().save(*args, **kwargs)
+
+
+class RequiredChannel(models.Model):
+    """Majburiy obuna. Telegram kanal a'zoligi bot tomonidan tekshiriladi, Instagram — faqat havola."""
+
+    class Kind(models.TextChoices):
+        TELEGRAM = "telegram", "Telegram kanal"
+        INSTAGRAM = "instagram", "Instagram"
+
+    organizer = models.ForeignKey(Organizer, on_delete=models.CASCADE, related_name="required_channels")
+    kind = models.CharField("turi", max_length=16, choices=Kind.choices)
+    title = models.CharField("nomi", max_length=200)
+    chat_id = models.BigIntegerField("Telegram chat ID", null=True, blank=True)
+    url = models.URLField("havola")
+    is_active = models.BooleanField("faol", default=True)
+    order = models.PositiveSmallIntegerField("tartib", default=0)
+    created_at = models.DateTimeField("qo'shilgan", auto_now_add=True)
+
+    class Meta:
+        verbose_name = "majburiy kanal"
+        verbose_name_plural = "majburiy kanallar"
+        ordering = ["order", "id"]
+        constraints = [
+            models.UniqueConstraint(
+                fields=["organizer", "chat_id"], condition=models.Q(chat_id__isnull=False),
+                name="uniq_required_tg_channel",
+            ),
+        ]
+
+    def __str__(self):
+        return f"{self.get_kind_display()}: {self.title}"

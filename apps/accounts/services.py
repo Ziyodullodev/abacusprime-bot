@@ -30,6 +30,9 @@ def sync_tg_user(organizer: Organizer, telegram_id: int, full_name: str, usernam
         if (username or "") != user.username:
             user.username = (username or "")[:64]
             changed.append("username")
+    if user.bot_blocked:  # yana yozdi — demak botni qayta ishga tushirgan
+        user.bot_blocked = False
+        changed.append("bot_blocked")
     if telegram_id in settings.BOT_ADMIN_IDS and not user.is_admin:
         user.is_admin = True
         changed.append("is_admin")

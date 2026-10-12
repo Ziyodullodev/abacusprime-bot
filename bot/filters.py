@@ -20,3 +20,8 @@ class ParentAccess(Filter):
         if user is None or teacher is not None:
             return False
         return user.is_admin or user.role == TelegramUser.Role.PARENT
+
+
+class IsAdmin(Filter):
+    async def __call__(self, event, user: TelegramUser | None = None) -> bool:
+        return bool(user and user.is_admin)

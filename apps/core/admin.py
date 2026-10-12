@@ -1,6 +1,6 @@
 from django.contrib import admin
 
-from apps.core.models import AdminContact, Organizer, Region
+from apps.core.models import AdminContact, Organizer, Region, RequiredChannel
 
 
 @admin.register(Organizer)
@@ -20,3 +20,10 @@ class AdminContactAdmin(admin.ModelAdmin):
     list_display = ("telegram_username", "phone", "description", "is_active", "order", "organizer")
     list_editable = ("is_active", "order")
     list_filter = ("organizer", "is_active")
+
+
+@admin.register(RequiredChannel)
+class RequiredChannelAdmin(admin.ModelAdmin):
+    list_display = ("title", "kind", "chat_id", "url", "is_active", "order", "organizer")
+    list_editable = ("is_active", "order")
+    list_filter = ("organizer", "kind", "is_active")

@@ -8,9 +8,12 @@ from aiogram.fsm.storage.memory import MemoryStorage
 from aiogram.types import BotCommand, ErrorEvent
 from django.conf import settings
 
+from apps.broadcasts.services import mark_interrupted
 from bot import texts
 from bot.handlers import build_router
+from bot.utils import db
 from bot.middlewares import UserContextMiddleware
+from bot.subscription import SubscriptionChecker, SubscriptionMiddleware
 
 logger = logging.getLogger(__name__)
 
@@ -26,9 +29,11 @@ def build_storage() -> BaseStorage:
 
 def build_dispatcher(storage: BaseStorage | None = None) -> Dispatcher:
     dp = Dispatcher(storage=storage or build_storage())
-    middleware = UserContextMiddleware(settings.BOT_ORGANIZER_SLUG)
-    dp.message.outer_middleware(middleware)
-    dp.callback_query.outer_middleware(middleware)
+    subscription = SubscriptionChecker()
+    dp["subscription"] = subscription  # handlerlarga `subscription` sifatida uzatiladi
+    for observer in (dp.message, dp.callback_query):
+        observer.outer_middleware(UserContextMiddleware(settings.BOT_ORGANIZER_SLUG))
+        observer.outer_middleware(SubscriptionMiddleware(subscription))
     dp.include_router(build_router())
 
     @dp.errors()
@@ -56,6 +61,9 @@ def build_bot() -> Bot:
 async def run_polling() -> None:
     bot = build_bot()
     dp = build_dispatcher()
+    interrupted = await db(mark_interrupted)()
+    if interrupted:
+        logger.warning("%s ta yarim qolgan xabar yuborish 'uzildi' deb belgilandi", interrupted)
     await bot.set_my_commands([
         BotCommand(command="start", description="Boshlash"),
         BotCommand(command="menu", description="Asosiy menyu"),

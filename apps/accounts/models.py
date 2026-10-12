@@ -18,7 +18,10 @@ class TelegramUser(TimeStampedModel):
     phone = models.CharField("telefon", max_length=32, blank=True)
     role = models.CharField("rol", max_length=16, choices=Role.choices, blank=True, default=Role.NONE)
     is_admin = models.BooleanField("bot admini", default=False)
-    is_blocked = models.BooleanField("bloklangan", default=False)
+    is_blocked = models.BooleanField("bloklangan", default=False, help_text="Admin tomonidan bloklangan.")
+    bot_blocked = models.BooleanField(
+        "botni bloklagan", default=False, help_text="Foydalanuvchi botni to'xtatgan (xabar yetkazib bo'lmaydi).",
+    )
 
     class Meta:
         verbose_name = "Telegram foydalanuvchi"

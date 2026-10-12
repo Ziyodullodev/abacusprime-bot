@@ -31,3 +31,27 @@ class ChildCb(CallbackData, prefix="chd"):
 
 class RoleCb(CallbackData, prefix="role"):
     role: str  # "teacher" | "parent"
+
+
+class SubCheckCb(CallbackData, prefix="sub"):
+    pass
+
+
+class ChannelCb(CallbackData, prefix="chn"):
+    action: str  # delete | add_tg | add_ig | list
+    channel_id: int = 0
+
+
+class ExportCb(CallbackData, prefix="exp"):
+    kind: str  # students | teachers | menu
+    category_id: int = 0  # 0 — barchasi
+
+
+class BroadcastCb(CallbackData, prefix="bc"):
+    audience: str  # all | teachers | parents | parents_menu | menu
+    category_id: int = 0
+
+
+class BroadcastActionCb(CallbackData, prefix="bca"):
+    action: str  # send | cancel | stop
+    broadcast_id: int = 0

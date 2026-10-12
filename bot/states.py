@@ -25,3 +25,13 @@ class EditStudent(StatesGroup):
 
 class ParentLookup(StatesGroup):
     code = State()
+
+
+class AddChannel(StatesGroup):
+    telegram = State()
+    instagram = State()
+
+
+class BroadcastFlow(StatesGroup):
+    message = State()
+    confirm = State()

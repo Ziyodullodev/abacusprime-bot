@@ -4,6 +4,7 @@ from dataclasses import dataclass, field
 from django.conf import settings
 from django.core.cache import cache
 from django.db import IntegrityError, transaction
+from django.db.models import Count
 
 from apps.accounts.models import TelegramUser, Teacher
 from apps.competitions.models import AgeCategory, Competition, ParentLink, Stage, StageParticipant, Student
@@ -163,6 +164,30 @@ def teacher_students(teacher: Teacher):
         .select_related("age_category", "region", "teacher")
         .order_by("age_category__order", "full_name")
     )
+
+
+def admin_students(organizer: Organizer, age_category_id: int | None = None):
+    """Faol musobaqaning barcha o'quvchilari (admin eksporti uchun)."""
+    competition = get_active_competition(organizer)
+    qs = Student.objects.filter(organizer=organizer, competition=competition)
+    if age_category_id:
+        qs = qs.filter(age_category_id=age_category_id)
+    return qs.select_related("age_category", "region", "teacher").order_by(
+        "region__order", "age_category__order", "full_name"
+    )
+
+
+def admin_teachers(organizer: Organizer):
+    return (
+        Teacher.objects.filter(organizer=organizer)
+        .select_related("region", "user")
+        .annotate(student_count=Count("students"))
+        .order_by("status", "region__order", "full_name")
+    )
+
+
+def age_categories(organizer: Organizer) -> list[AgeCategory]:
+    return list(AgeCategory.objects.filter(organizer=organizer))
 
 
 @dataclass

@@ -122,3 +122,24 @@ def export_students(students) -> bytes:
         ])
     _style_header(ws, [6, 12, 36, 7, 12, 9, 22, 28, 28])
     return _to_bytes(wb)
+
+
+def export_teachers(teachers) -> bytes:
+    wb = Workbook()
+    ws = wb.active
+    ws.title = "O'qituvchilar"
+    ws.append(["№", "F.I.Sh.", "Telefon", "Telegram", "Hudud", "O'quv markazi", "Holati", "O'quvchilar", "Ro'yxatdan o'tgan"])
+    for idx, t in enumerate(teachers, start=1):
+        ws.append([
+            idx,
+            t.full_name,
+            t.phone,
+            f"@{t.user.username}" if t.user.username else "",
+            t.region.name,
+            t.center_name,
+            t.get_status_display(),
+            t.student_count,
+            t.created_at.astimezone().strftime("%d.%m.%Y %H:%M"),
+        ])
+    _style_header(ws, [6, 32, 16, 20, 22, 28, 14, 12, 18])
+    return _to_bytes(wb)

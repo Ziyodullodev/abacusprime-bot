@@ -40,3 +40,13 @@ def teacher(organizer, region) -> Teacher:
 @pytest.fixture
 def parent(organizer) -> TelegramUser:
     return TelegramUser.objects.create(organizer=organizer, telegram_id=5005, full_name="Ota-ona")
+
+
+@pytest.fixture
+def harness(organizer, settings):
+    from tests.botkit import ADMIN_ID, Harness
+
+    settings.BOT_ADMIN_IDS = [ADMIN_ID]
+    h = Harness()
+    yield h
+    h.close()

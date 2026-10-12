@@ -8,7 +8,7 @@ from apps.accounts.models import TelegramUser, Teacher
 from apps.competitions.services.errors import ServiceError
 from apps.core.models import Organizer
 from bot import keyboards, texts
-from bot.callbacks import RoleCb
+from bot.callbacks import RoleCb, SubCheckCb
 from bot.handlers.teacher_register import begin_registration
 from bot.texts import h
 from bot.utils import db, send_main_menu
@@ -75,3 +75,11 @@ async def contact_admin(message: Message, state: FSMContext, organizer: Organize
     contacts = await db(accounts.admin_contacts)(organizer)
     text = texts.admin_contacts(contacts) if contacts else texts.NO_CONTACTS
     await message.answer(text, reply_markup=keyboards.contact_links(contacts))
+
+
+@router.callback_query(SubCheckCb.filter())
+async def subscription_checked(callback: CallbackQuery, user: TelegramUser, teacher: Teacher | None):
+    # Bu yerga faqat obuna tasdiqlangandan keyin yetib keladi (SubscriptionMiddleware).
+    await callback.answer(texts.SUBSCRIBE_OK)
+    await callback.message.edit_text(texts.SUBSCRIBE_OK)
+    await send_main_menu(callback.message, user, teacher)
