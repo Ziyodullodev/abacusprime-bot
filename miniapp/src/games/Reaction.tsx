@@ -22,31 +22,32 @@ export function Reaction({ variant, onFinish }: GameProps) {
   const [score, setScore] = useState(0);
   const [miss, setMiss] = useState(0);
   const [flash, setFlash] = useState<number | null>(null);
+  const scoreRef = useRef(0);
+  const missRef = useRef(0);
   const reactions = useRef<number[]>([]);
   const lastTap = useRef<number>(performance.now());
   const finished = useRef(false);
 
   useEffect(() => {
-    const id = setInterval(() => {
-      setLeft((t) => { if (t <= 1) { clearInterval(id); end(); return 0; } return t - 1; });
-    }, 1000);
+    const id = setInterval(() => setLeft((t) => Math.max(0, t - 1)), 1000);
     return () => clearInterval(id);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  function end() {
-    if (finished.current) return;
+  // Vaqt tugaganda yakunlaymiz (render paytida emas, effekt ichida).
+  useEffect(() => {
+    if (left > 0 || finished.current) return;
     finished.current = true;
-    const avg = reactions.current.length
-      ? Math.round(reactions.current.reduce((a, b) => a + b, 0) / reactions.current.length) : 0;
-    setScore((s) => { onFinish({ score: s, time_ms: seconds * 1000, mistakes: miss, extra: { avg_ms: avg } }); return s; });
-  }
+    const list = reactions.current;
+    const avg = list.length ? Math.round(list.reduce((a, b) => a + b, 0) / list.length) : 0;
+    onFinish({ score: scoreRef.current, time_ms: seconds * 1000, mistakes: missRef.current, extra: { avg_ms: avg } });
+  }, [left, seconds, onFinish]);
 
   function tap(i: number) {
-    if (finished.current) return;
+    if (finished.current || left === 0) return;
     if (off.has(i)) {
       haptic("error");
-      setMiss((m) => m + 1);
+      missRef.current += 1;
+      setMiss(missRef.current);
       setFlash(i);
       setTimeout(() => setFlash((f) => (f === i ? null : f)), 160);
       return;
@@ -54,12 +55,12 @@ export function Reaction({ variant, onFinish }: GameProps) {
     haptic("light");
     reactions.current.push(performance.now() - lastTap.current);
     lastTap.current = performance.now();
-    setScore((s) => s + 1);
+    scoreRef.current += 1;
+    setScore(scoreRef.current);
     setOff((prev) => {
       const next = new Set(prev);
       next.add(i);
-      if (next.size >= size) return new Set(); // tur tugadi — hammasi qayta yonadi
-      return next;
+      return next.size >= size ? new Set() : next; // tur tugadi — hammasi qayta yonadi
     });
   }
 
