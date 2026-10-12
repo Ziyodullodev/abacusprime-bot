@@ -4,7 +4,7 @@ import { useStore } from "../lib/store";
 import { haptic } from "../lib/telegram";
 import { formatTime } from "../components/ui";
 
-export interface GameOutcome { score: number; time_ms: number; mistakes: number; extra?: object; }
+export interface GameOutcome { score: number; time_ms: number; mistakes: number; extra?: { avg_ms?: number } & Record<string, unknown>; }
 
 export interface GameProps {
   variant: string;
@@ -86,7 +86,9 @@ function ResultScreen({ title, ranking, outcome, submit, sending, onAgain }: {
         {submit?.is_record && <p style={{ color: "var(--orange-deep)", fontWeight: 900, fontSize: 18 }}>Yangi rekord!</p>}
         <div className="row" style={{ justifyContent: "center", gap: 28, margin: "16px 0" }}>
           {ranking !== "time" && <Stat label="Ball" value={String(outcome.score)} />}
-          <Stat label="Vaqt" value={formatTime(outcome.time_ms)} />
+          {ranking === "time" && <Stat label="Vaqt" value={formatTime(outcome.time_ms)} />}
+          {typeof outcome.extra?.avg_ms === "number" && outcome.extra.avg_ms > 0 &&
+            <Stat label="O'rtacha" value={`${outcome.extra.avg_ms} ms`} />}
           {outcome.mistakes > 0 && <Stat label="Xato" value={String(outcome.mistakes)} />}
         </div>
         {ranking === null && <p className="muted" style={{ fontWeight: 700 }}>Mashq rejimi — natija saqlanmaydi</p>}

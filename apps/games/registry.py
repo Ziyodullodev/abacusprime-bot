@@ -19,7 +19,7 @@ GAMES: dict[str, GameSpec] = {
     g.slug: g
     for g in [
         GameSpec("neurobic", "Neyrobika", "attention", ranking=None),
-        GameSpec("reaction", "Reaksiya", "attention", ranking="score", variants=("15", "30", "60"), max_score=600),
+        GameSpec("reaction", "Reaksiya", "attention", ranking="score", variants=("15s", "30s", "60s"), max_score=600),
         GameSpec("schulte", "Shulte jadvali", "attention", ranking="time", variants=("3x3", "4x4", "5x5")),
         GameSpec("schulte_double", "Shultening ikkitalik jadvali", "attention", ranking="time", variants=("5x5", "7x7")),
         GameSpec("proofreading", "To'g'irlash sinovlari", "attention", ranking="score", variants=("8x8", "10x10"),
