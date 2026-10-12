@@ -1,10 +1,13 @@
-from aiogram.types import InlineKeyboardButton, InlineKeyboardMarkup, KeyboardButton, ReplyKeyboardMarkup
+from aiogram.types import InlineKeyboardButton, InlineKeyboardMarkup, KeyboardButton, ReplyKeyboardMarkup, WebAppInfo
+from django.conf import settings
 from aiogram.utils.keyboard import InlineKeyboardBuilder
 
 from apps.accounts.models import TelegramUser, Teacher
 from apps.competitions.models import Student
 from apps.core.models import Region
 from bot import texts
+
+GAMES_BTN = "🎮 O'yinlar"
 from bot.callbacks import (
     BroadcastActionCb, BroadcastCb, ChannelCb, ChildCb, ConfirmCb, ExportCb, RegionCb, RoleCb, StudentCb,
     StudentsPageCb, SubCheckCb, TeacherReviewCb,
@@ -13,15 +16,21 @@ from bot.callbacks import (
 STUDENTS_PER_PAGE = 10
 
 
-def _reply(rows: list[list[str]]) -> ReplyKeyboardMarkup:
-    return ReplyKeyboardMarkup(
-        keyboard=[[KeyboardButton(text=t) for t in row] for row in rows],
-        resize_keyboard=True,
-    )
+def _reply(rows) -> ReplyKeyboardMarkup:
+    keyboard = [[b if isinstance(b, KeyboardButton) else KeyboardButton(text=b) for b in row] for row in rows]
+    return ReplyKeyboardMarkup(keyboard=keyboard, resize_keyboard=True)
+
+
+def _games_button() -> KeyboardButton | None:
+    url = settings.MINIAPP_URL
+    if url.startswith("https://"):
+        return KeyboardButton(text=GAMES_BTN, web_app=WebAppInfo(url=url))
+    return None
 
 
 def main_menu(user: TelegramUser, teacher: Teacher | None) -> ReplyKeyboardMarkup:
-    rows: list[list[str]] = []
+    games = _games_button()
+    rows: list[list[KeyboardButton]] = [[games]] if games else []
     if teacher is not None:  # ustoz: farzand tugmalari kerak emas
         if teacher.is_approved:
             rows += [

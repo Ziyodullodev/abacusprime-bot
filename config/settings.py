@@ -32,6 +32,7 @@ INSTALLED_APPS = [
     "apps.accounts",
     "apps.competitions",
     "apps.broadcasts",
+    "apps.games",
 ]
 
 MIDDLEWARE = [
@@ -89,6 +90,7 @@ USE_TZ = True
 
 STATIC_URL = "static/"
 STATIC_ROOT = BASE_DIR / "staticfiles"
+STATICFILES_DIRS = [("miniapp", BASE_DIR / "miniapp" / "dist" / "assets")] if (BASE_DIR / "miniapp" / "dist" / "assets").exists() else []
 STORAGES = {
     "default": {"BACKEND": "django.core.files.storage.FileSystemStorage"},
     "staticfiles": {"BACKEND": "whitenoise.storage.CompressedManifestStaticFilesStorage"},
@@ -115,6 +117,9 @@ CODE_LOOKUP_MAX_FAILS = int(os.getenv("CODE_LOOKUP_MAX_FAILS", "10"))
 CODE_LOOKUP_WINDOW_SECONDS = int(os.getenv("CODE_LOOKUP_WINDOW_SECONDS", "3600"))
 # Excel importda bir martada maksimal qatorlar.
 EXCEL_IMPORT_MAX_ROWS = int(os.getenv("EXCEL_IMPORT_MAX_ROWS", "1000"))
+# Faqat DEBUG: Mini App'ni brauzerda imzosiz sinash uchun foydalanuvchi ID (0 = o'chiq)
+MINIAPP_DEV_USER_ID = int(os.getenv("MINIAPP_DEV_USER_ID", "0"))
+MINIAPP_URL = os.getenv("MINIAPP_URL", "")
 
 LOGGING = {
     "version": 1,

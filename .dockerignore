@@ -5,3 +5,5 @@ db.sqlite3
 staticfiles
 .pytest_cache
 **/__pycache__
+miniapp/node_modules
+miniapp/dist
