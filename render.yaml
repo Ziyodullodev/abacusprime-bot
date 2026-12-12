@@ -1,13 +1,20 @@
-# Render Blueprint — AbacusPrime (web + bot + Postgres + Redis)
-# Render'da: New → Blueprint → shu repo. So'ng sync:false o'zgaruvchilarni qo'lda to'ldiring.
+# Render Blueprint — AbacusPrime (web + bot + Redis), Postgres = Neon (tashqi)
+# Render'da: New → Blueprint → shu repo. So'ng abacus-shared guruhidagi
+# sync:false qiymatlarni (DATABASE_URL = Neon, BOT_TOKEN, ...) bir marta to'ldirasiz.
 # Hammasi Docker (ildiz Dockerfile) orqali quriladi — Mini App ham build bo'ladi.
 
-databases:
-  - name: abacus-db
-    databaseName: abacus
-    user: abacus
-    plan: free          # 30 kundan keyin tugaydi — doimiy ishlatish uchun "starter"ga o'ting
-    region: frankfurt
+# Web va bot bo'lishadigan maxfiy qiymatlar (bir marta kiritiladi).
+envVarGroups:
+  - name: abacus-shared
+    envVars:
+      - key: DATABASE_URL
+        sync: false       # Neon ulanish satri (sslmode=require bilan)
+      - key: BOT_TOKEN
+        sync: false       # BotFather tokeni (web va bot bir xil ishlatadi)
+      - key: BOT_ADMIN_IDS
+        sync: false       # masalan: 848796050
+      - key: DJANGO_ALLOWED_HOSTS
+        sync: false       # masalan: abacus-web.onrender.com,games-abacus.ziyodev.uz
 
 services:
   # --- Redis (bot FSM holati uchun) ---
@@ -24,7 +31,7 @@ services:
     runtime: docker
     dockerfilePath: ./Dockerfile
     dockerContext: .
-    plan: starter        # 512MB RAM — Node build uchun free (512MB) ham yetishi mumkin
+    plan: starter        # 512MB RAM
     region: frankfurt
     healthCheckPath: /api/games/
     # $PORT'ga bog'lanish SHART. Migrate+seed+collectstatic shu yerda (idempotent).
@@ -34,6 +41,7 @@ services:
              python manage.py collectstatic --noinput &&
              gunicorn config.wsgi:application --bind 0.0.0.0:$PORT --workers 2 --timeout 60"
     envVars:
+      - fromGroup: abacus-shared
       - key: DJANGO_SECRET_KEY
         generateValue: true
       - key: DJANGO_DEBUG
@@ -42,26 +50,16 @@ services:
         value: "true"
       - key: BOT_ORGANIZER_SLUG
         value: abacusprime
-      - key: DATABASE_URL
-        fromDatabase:
-          name: abacus-db
-          property: connectionString
       - key: REDIS_URL
         fromService:
           type: keyvalue
           name: abacus-redis
           property: connectionString
-      # --- Quyidagilarni Render panelida qo'lda to'ldirasiz ---
-      - key: DJANGO_ALLOWED_HOSTS
-        sync: false       # masalan: games-abacus.ziyodev.uz,abacus-web.onrender.com
+      # --- Web'ga xos (panelda qo'lda) ---
       - key: DJANGO_CSRF_TRUSTED_ORIGINS
-        sync: false       # masalan: https://games-abacus.ziyodev.uz,https://abacus-web.onrender.com
+        sync: false       # masalan: https://abacus-web.onrender.com,https://games-abacus.ziyodev.uz
       - key: MINIAPP_URL
-        sync: false       # masalan: https://games-abacus.ziyodev.uz/app/
-      - key: BOT_TOKEN
-        sync: false       # BotFather tokeni
-      - key: BOT_ADMIN_IDS
-        sync: false       # masalan: 848796050
+        sync: false       # masalan: https://abacus-web.onrender.com/app/
 
   # --- Bot (alohida worker, polling) ---
   - type: worker
@@ -73,24 +71,15 @@ services:
     region: frankfurt
     dockerCommand: python manage.py runbot
     envVars:
+      - fromGroup: abacus-shared
       - key: DJANGO_SECRET_KEY
         generateValue: true     # botga web bilan bir xil bo'lishi shart emas
       - key: DJANGO_DEBUG
         value: "false"
       - key: BOT_ORGANIZER_SLUG
         value: abacusprime
-      - key: DATABASE_URL
-        fromDatabase:
-          name: abacus-db
-          property: connectionString
       - key: REDIS_URL
         fromService:
           type: keyvalue
           name: abacus-redis
           property: connectionString
-      - key: DJANGO_ALLOWED_HOSTS
-        sync: false
-      - key: BOT_TOKEN
-        sync: false       # web bilan BIR XIL token
-      - key: BOT_ADMIN_IDS
-        sync: false
