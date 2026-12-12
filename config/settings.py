@@ -21,6 +21,15 @@ DEBUG = env_bool("DJANGO_DEBUG", True)
 ALLOWED_HOSTS = env_list("DJANGO_ALLOWED_HOSTS") or ["localhost", "127.0.0.1"]
 CSRF_TRUSTED_ORIGINS = env_list("DJANGO_CSRF_TRUSTED_ORIGINS")
 
+# Render avtomatik beradigan domen (DJANGO_ALLOWED_HOSTS qo'lda sozlanmasa ham ishlaydi)
+_render_host = os.getenv("RENDER_EXTERNAL_HOSTNAME", "")
+if _render_host:
+    if _render_host not in ALLOWED_HOSTS:
+        ALLOWED_HOSTS.append(_render_host)
+    _render_origin = f"https://{_render_host}"
+    if _render_origin not in CSRF_TRUSTED_ORIGINS:
+        CSRF_TRUSTED_ORIGINS.append(_render_origin)
+
 INSTALLED_APPS = [
     "django.contrib.admin",
     "django.contrib.auth",
@@ -118,8 +127,18 @@ CODE_LOOKUP_WINDOW_SECONDS = int(os.getenv("CODE_LOOKUP_WINDOW_SECONDS", "3600")
 # Excel importda bir martada maksimal qatorlar.
 EXCEL_IMPORT_MAX_ROWS = int(os.getenv("EXCEL_IMPORT_MAX_ROWS", "1000"))
 # Faqat DEBUG: Mini App'ni brauzerda imzosiz sinash uchun foydalanuvchi ID (0 = o'chiq)
+import hashlib
+# --- Webhook (bot polling o'rniga) ---
+# URL asosi: Render tashqi URL yoki qo'lda WEBHOOK_BASE
+WEBHOOK_BASE = os.getenv("WEBHOOK_BASE", "") or os.getenv("RENDER_EXTERNAL_URL", "")
+# Maxfiy token (Telegram X-Telegram-Bot-Api-Secret-Token sarlavhasida yuboradi)
+WEBHOOK_SECRET = os.getenv("WEBHOOK_SECRET", "") or (
+    hashlib.sha256(BOT_TOKEN.encode()).hexdigest()[:40] if BOT_TOKEN else "disabled"
+)
+WEBHOOK_PATH = "bot/webhook/"
 MINIAPP_DEV_USER_ID = int(os.getenv("MINIAPP_DEV_USER_ID", "0"))
-MINIAPP_URL = os.getenv("MINIAPP_URL", "")
+_render_url = os.getenv("RENDER_EXTERNAL_URL", "")
+MINIAPP_URL = os.getenv("MINIAPP_URL", "") or (f"{_render_url}/app/" if _render_url else "")
 
 LOGGING = {
     "version": 1,

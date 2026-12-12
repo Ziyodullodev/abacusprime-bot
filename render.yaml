@@ -1,47 +1,26 @@
-# Render Blueprint — AbacusPrime (web + bot + Redis), Postgres = Neon (tashqi)
-# Render'da: New → Blueprint → shu repo. So'ng abacus-shared guruhidagi
-# sync:false qiymatlarni (DATABASE_URL = Neon, BOT_TOKEN, ...) bir marta to'ldirasiz.
+# Render Blueprint — AbacusPrime (BITTA bepul web, webhook rejimi)
+# Postgres = Neon (tashqi). Bot alohida worker emas — webhook orqali shu web xizmatida ishlaydi.
+# Render'da: New → Blueprint → shu repo. So'ng sync:false qiymatlarni (DATABASE_URL=Neon, BOT_TOKEN) kiriting.
 # Hammasi Docker (ildiz Dockerfile) orqali quriladi — Mini App ham build bo'ladi.
 
-# Web va bot bo'lishadigan maxfiy qiymatlar (bir marta kiritiladi).
-envVarGroups:
-  - name: abacus-shared
-    envVars:
-      - key: DATABASE_URL
-        sync: false       # Neon ulanish satri (sslmode=require bilan)
-      - key: BOT_TOKEN
-        sync: false       # BotFather tokeni (web va bot bir xil ishlatadi)
-      - key: BOT_ADMIN_IDS
-        sync: false       # masalan: 848796050
-      - key: DJANGO_ALLOWED_HOSTS
-        sync: false       # masalan: abacus-web.onrender.com,games-abacus.ziyodev.uz
-
 services:
-  # --- Redis (bot FSM holati uchun) ---
-  - type: keyvalue
-    name: abacus-redis
-    plan: free
-    region: frankfurt
-    maxmemoryPolicy: allkeys-lru
-    ipAllowList: []      # faqat ichki tarmoq
-
-  # --- Web (Django + Mini App) ---
   - type: web
     name: abacus-web
     runtime: docker
     dockerfilePath: ./Dockerfile
     dockerContext: .
-    plan: starter        # 512MB RAM
+    plan: free            # bepul — ishlatilmasa uxlaydi; webhook kelganda uyg'onadi
     region: frankfurt
-    healthCheckPath: /api/games/
-    # $PORT'ga bog'lanish SHART. Migrate+seed+collectstatic shu yerda (idempotent).
+    healthCheckPath: /healthz/
+    # 1 worker: webhook FSM holati jarayon ichida saqlanadi (Redis kerak emas).
+    # set_webhook: Telegram webhook + Mini App menyu tugmasini o'rnatadi (RENDER_EXTERNAL_URL'dan).
     dockerCommand: >-
       sh -c "python manage.py migrate --noinput &&
              python manage.py seed &&
              python manage.py collectstatic --noinput &&
-             gunicorn config.wsgi:application --bind 0.0.0.0:$PORT --workers 2 --timeout 60"
+             python manage.py set_webhook || true;
+             gunicorn config.wsgi:application --bind 0.0.0.0:$PORT --workers 1 --timeout 60"
     envVars:
-      - fromGroup: abacus-shared
       - key: DJANGO_SECRET_KEY
         generateValue: true
       - key: DJANGO_DEBUG
@@ -50,36 +29,12 @@ services:
         value: "true"
       - key: BOT_ORGANIZER_SLUG
         value: abacusprime
-      - key: REDIS_URL
-        fromService:
-          type: keyvalue
-          name: abacus-redis
-          property: connectionString
-      # --- Web'ga xos (panelda qo'lda) ---
-      - key: DJANGO_CSRF_TRUSTED_ORIGINS
-        sync: false       # masalan: https://abacus-web.onrender.com,https://games-abacus.ziyodev.uz
-      - key: MINIAPP_URL
-        sync: false       # masalan: https://abacus-web.onrender.com/app/
-
-  # --- Bot (alohida worker, polling) ---
-  - type: worker
-    name: abacus-bot
-    runtime: docker
-    dockerfilePath: ./Dockerfile
-    dockerContext: .
-    plan: starter
-    region: frankfurt
-    dockerCommand: python manage.py runbot
-    envVars:
-      - fromGroup: abacus-shared
-      - key: DJANGO_SECRET_KEY
-        generateValue: true     # botga web bilan bir xil bo'lishi shart emas
-      - key: DJANGO_DEBUG
-        value: "false"
-      - key: BOT_ORGANIZER_SLUG
-        value: abacusprime
-      - key: REDIS_URL
-        fromService:
-          type: keyvalue
-          name: abacus-redis
-          property: connectionString
+      # --- Maxfiy (panelda qo'lda to'ldiriladi) ---
+      - key: DATABASE_URL
+        sync: false        # Neon pooled ulanish satri, oxirida ?sslmode=require
+      - key: BOT_TOKEN
+        sync: false        # BotFather tokeni
+      - key: BOT_ADMIN_IDS
+        sync: false        # masalan: 848796050
+      # DJANGO_ALLOWED_HOSTS, CSRF, MINIAPP_URL avtomatik (RENDER_EXTERNAL_HOSTNAME/URL'dan).
+      # Keyin custom domen qo'shsangiz, DJANGO_ALLOWED_HOSTS va MINIAPP_URL'ni qo'lda qo'shasiz.

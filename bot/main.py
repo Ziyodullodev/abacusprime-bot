@@ -58,6 +58,18 @@ def build_bot() -> Bot:
     return Bot(settings.BOT_TOKEN, default=DefaultBotProperties(parse_mode=ParseMode.HTML))
 
 
+_cached_dispatcher: Dispatcher | None = None
+
+
+def get_dispatcher() -> Dispatcher:
+    """Webhook rejimi uchun jarayon ichida bitta dispatcher (FSM holati shunda saqlanadi).
+    Gunicorn 1 worker bilan ishlaganda FSM updatelar orasida saqlanadi."""
+    global _cached_dispatcher
+    if _cached_dispatcher is None:
+        _cached_dispatcher = build_dispatcher()
+    return _cached_dispatcher
+
+
 async def run_polling() -> None:
     bot = build_bot()
     dp = build_dispatcher()
